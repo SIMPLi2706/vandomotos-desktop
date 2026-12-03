@@ -71,11 +71,23 @@ export async function sincronizarFinanceiroComContratos() {
     let novosLancamentos = 0;
     const hojeYMD = formatLocalYMD(new Date());
 
-    // 0. Limpar cauções/penhoras vinculadas a contratos que tenham sido inseridas anteriormente no livro caixa
-    const tamanhoAntes = db.financeiro.length;
-    db.financeiro = db.financeiro.filter(f => !(f.contrato_id && isRegistroNaoVenda(f)));
-    if (db.financeiro.length !== tamanhoAntes) {
-        alterado = true;
+    // 0. Limpar cauções vinculadas a contratos e lançamentos órfãos de contratos já excluídos (também no SQLite)
+    const idsContratosExistentes = new Set((db.contratos || []).map(c => Number(c.id)));
+    const idsParaRemoverBanco = [];
+    db.financeiro = db.financeiro.filter(f => {
+        const temContratoVinculado = f.contrato_id !== null && f.contrato_id !== undefined && f.contrato_id !== '';
+        const contratoOrfao = temContratoVinculado && !idsContratosExistentes.has(Number(f.contrato_id));
+        const caucaoContrato = temContratoVinculado && isRegistroNaoVenda(f);
+
+        if (contratoOrfao || caucaoContrato) {
+            idsParaRemoverBanco.push(f.id);
+            return false;
+        }
+        return true;
+    });
+
+    if (idsParaRemoverBanco.length > 0 && window.electronAPI && window.electronAPI.deleteData) {
+        await window.electronAPI.deleteData('financeiro', idsParaRemoverBanco);
     }
 
     for (const c of db.contratos) {
@@ -171,10 +183,11 @@ export async function sincronizarFinanceiroComContratos() {
                     const dataAdt = adt.data_inicio ? adt.data_inicio.slice(0, 10) : (adt.criado_em ? adt.criado_em.slice(0, 10) : dataContrato);
                     const valAdt = Number(adt.valor) || (c.tipo_plano === 'fidelidade' ? (Number(c.valor_semanal) || 350) : (c.tipo_plano === 'aquisicao' ? (Number(c.valor_semanal) || Number(c.valor_parcela) || 375) : Number(c.valor)));
                     if (valAdt > 0) {
+                        const totalParcAqui = Number(c.numero_parcelas) || 65;
                         const descAdt = c.tipo_plano === 'fidelidade'
                             ? `Abatimento Semanal (${adt.semanas_pagas}ª semana de 12) - Contrato Fidelidade VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`
                             : (c.tipo_plano === 'aquisicao'
-                                ? `Parcela Aquisição (${adt.semanas_pagas}ª semana de 104) - Contrato VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`
+                                ? `Parcela Aquisição (${adt.semanas_pagas}ª semana de ${totalParcAqui}) - Contrato VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`
                                 : `Renovação de Locação (${adt.numero_aditivo}º Aditivo) - Contrato VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`);
 
                         db.financeiro.push({
@@ -223,6 +236,7 @@ export async function sincronizarFinanceiroComContratos() {
                 }
             }
         } else if (c.tipo_plano === 'aquisicao') {
+            const totalParcAqui = Number(c.numero_parcelas) || 65;
             const totalParcelasPagas = Math.max(Number(c.semanas_pagas) || 0, numAdt);
             const valSem = Number(c.valor_semanal) || Number(c.valor_parcela) || 375;
             for (let sem = 1; sem <= totalParcelasPagas; sem++) {
@@ -237,7 +251,7 @@ export async function sincronizarFinanceiroComContratos() {
                         data: adicionarDiasYMD(dataContrato, sem * 7, hojeYMD),
                         tipo: 'entrada',
                         categoria: 'Parcela Aquisição',
-                        descricao: `Parcela Aquisição (${sem}ª semana de 104) - Contrato VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`,
+                        descricao: `Parcela Aquisição (${sem}ª semana de ${totalParcAqui}) - Contrato VM-${c.id.toString().slice(-5)} - ${primeiroNomeCli} (${vei.placa})`,
                         valor: valSem,
                         contrato_id: c.id
                     });

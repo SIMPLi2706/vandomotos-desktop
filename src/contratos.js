@@ -218,7 +218,7 @@ export function renderContratos(container) {
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Nº de Parcelas *</label>
-                                <input type="number" id="loc-num-parcelas" placeholder="104" class="w-full px-3 py-2 border border-gray-300 text-sm focus:border-brand-main outline-none">
+                                <input type="number" id="loc-num-parcelas" placeholder="65" class="w-full px-3 py-2 border border-gray-300 text-sm focus:border-brand-main outline-none">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Valor da Parcela Semanal (R$) *</label>
@@ -226,7 +226,7 @@ export function renderContratos(container) {
                             </div>
                         </div>
                         <div class="mt-2 text-xs text-gray-600 bg-blue-50 p-3 border border-blue-200 rounded-sm">
-                            <i class="ph-fill ph-info text-blue-600"></i> <strong>Contrato de Aquisição (2 anos / 104 semanas)</strong>: Parcela semanal de <strong>R$ 375,00</strong>. Ao final das 104 semanas pagas pontualmente e entrada quitada, o veículo é transferido em definitivo para o cliente.
+                            <i class="ph-fill ph-info text-blue-600"></i> <strong>Contrato de Aquisição (1 ano e 3 meses / 65 semanas)</strong>: Parcela semanal de <strong>R$ 375,00</strong>. Ao final das 65 semanas pagas pontualmente e entrada quitada, o veículo é transferido em definitivo para o cliente.
                         </div>
                         <div class="mt-2 text-right text-xs font-bold text-gray-800">
                             Total Geral da Operação: <span id="loc-total-aquisicao" class="font-mono text-lg text-emerald-700">R$ 0,00</span>
@@ -257,7 +257,7 @@ export function renderContratos(container) {
                     <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">⚠️ Ação Restrita</h3>
                 </div>
                 <div class="p-6">
-                    <p class="text-sm text-gray-700 mb-4">Digite a senha administrativa para confirmar a exclusão permanente deste contrato:</p>
+                    <p class="text-sm text-gray-700 mb-4">Digite a senha administrativa para confirmar a exclusão permanente deste contrato/locação (todos os valores financeiros ligados a ele também serão removidos do Caixa e Relatórios):</p>
                     <input type="password" id="input-senha-admin" class="w-full px-3 py-2 border border-gray-300 text-sm focus:border-brand-main outline-none" placeholder="Senha administrativa">
                     <div id="erro-senha-admin" class="text-red-500 text-xs mt-1 hidden">Senha incorreta. Tente novamente.</div>
                 </div>
@@ -699,24 +699,28 @@ export function renderContratos(container) {
             inputValor.placeholder = 'Ex: 375';
             if (!inputValor.value || inputValor.value === '350') inputValor.value = '375';
             if (!inputValorEntrada.value) inputValorEntrada.value = '2000';
-            if (!inputNumParcelas.value) inputNumParcelas.value = '104';
+            if (!inputNumParcelas.value || inputNumParcelas.value === '104') inputNumParcelas.value = '65';
             if (!inputValorParcela.value || inputValorParcela.value === '350') inputValorParcela.value = '375';
 
             camposFidelidade.classList.add('hidden');
             camposAquisicao.classList.remove('hidden');
-            document.getElementById('modal-contrato-subtitle').innerText = 'Contrato de Aquisição (Opção de Compra – 104 semanas)';
+            document.getElementById('modal-contrato-subtitle').innerText = 'Contrato de Aquisição (Opção de Compra – 1 ano e 3 meses / 65 semanas)';
 
-            // Auto-preencher término para 104 semanas (728 dias / 2 anos) a partir do início
-            if (inputInicio.value) {
-                const dIni = new Date(inputInicio.value);
-                if (!isNaN(dIni.getTime())) {
-                    const dFim = new Date(dIni.getTime());
-                    dFim.setDate(dFim.getDate() + (104 * 7));
-                    const dtFimLocal = new Date(dFim.getTime() - (dFim.getTimezoneOffset() * 60000));
-                    inputFim.value = dtFimLocal.toISOString().slice(0, 16);
-                }
-            }
+            // Auto-preencher término para 65 semanas (455 dias / 1 ano e 3 meses) a partir do início
+            atualizarDataFimAquisicao();
             calcularTotalAquisicao();
+        }
+    }
+
+    function atualizarDataFimAquisicao() {
+        if (selPlano.value !== 'aquisicao' || !inputInicio.value) return;
+        const qtdParcelas = Number(inputNumParcelas.value) || 65;
+        const dIni = new Date(inputInicio.value);
+        if (!isNaN(dIni.getTime())) {
+            const dFim = new Date(dIni.getTime());
+            dFim.setDate(dFim.getDate() + (qtdParcelas * 7));
+            const dtFimLocal = new Date(dFim.getTime() - (dFim.getTimezoneOffset() * 60000));
+            inputFim.value = dtFimLocal.toISOString().slice(0, 16);
         }
     }
 
@@ -739,7 +743,15 @@ export function renderContratos(container) {
     }
 
     inputValorEntrada.addEventListener('input', calcularTotalAquisicao);
-    inputNumParcelas.addEventListener('input', calcularTotalAquisicao);
+    inputNumParcelas.addEventListener('input', () => {
+        atualizarDataFimAquisicao();
+        calcularTotalAquisicao();
+    });
+    inputInicio.addEventListener('change', () => {
+        if (selPlano.value === 'aquisicao') {
+            atualizarDataFimAquisicao();
+        }
+    });
     inputValorParcela.addEventListener('input', () => {
         inputValor.value = inputValorParcela.value;
         calcularTotalAquisicao();
@@ -925,7 +937,7 @@ export function renderContratos(container) {
                     `;
                 } else if (c.tipo_plano === 'aquisicao') {
                     const pagas = c.semanas_pagas || 0;
-                    const total = c.numero_parcelas || 104;
+                    const total = Number(c.numero_parcelas) || 65;
                     const pct = Math.min(100, Math.round((pagas / total) * 100));
                     const semVal = Number(c.valor_parcela || c.valor_semanal) || 375;
                     planoDisplay += `
@@ -976,7 +988,7 @@ export function renderContratos(container) {
                             ${isRecorrente ? 'Próx. Venc: ' : 'Fim: '}
                             <span class="font-bold">${isRecorrente && c.vencimento ? new Date(c.vencimento.includes('T') ? c.vencimento : `${c.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : dtFim}</span>
                         </div>
-                        ${c.tipo_plano === 'fidelidade' ? `<div class="text-[10px] text-gray-400 mt-0.5">Término 3M: ${dtFim}</div>` : (c.tipo_plano === 'aquisicao' ? `<div class="text-[10px] text-emerald-700 mt-0.5">Previsão 2 Anos: ${dtFim}</div>` : '')}
+                        ${c.tipo_plano === 'fidelidade' ? `<div class="text-[10px] text-gray-400 mt-0.5">Término 3M: ${dtFim}</div>` : (c.tipo_plano === 'aquisicao' ? `<div class="text-[10px] text-emerald-700 mt-0.5">Previsão 1A 3M: ${dtFim}</div>` : '')}
                     </td>
                     <td class="px-6 py-4">${planoDisplay}</td>
                     <td class="px-6 py-4">${badgeStatus}</td>
@@ -1015,8 +1027,8 @@ export function renderContratos(container) {
                                     <i class="ph-bold ph-stop text-sm"></i> Baixa
                                 </button>
                                 ` : ``}
-                                <button class="btn-excluir-contrato bg-red-50 text-red-700 border border-red-200 hover:bg-red-700 hover:text-white hover:border-red-800 px-2 py-1 text-[10px] font-black uppercase tracking-wider transition rounded-sm flex items-center gap-1 shadow-sm" data-id="${c.id}">
-                                    <i class="ph-bold ph-trash text-sm"></i> Apagar
+                                <button class="btn-excluir-contrato bg-red-50 text-red-700 border border-red-200 hover:bg-red-700 hover:text-white hover:border-red-800 px-2 py-1 text-[10px] font-black uppercase tracking-wider transition rounded-sm flex items-center gap-1 shadow-sm" data-id="${c.id}" title="Excluir contrato/locação e remover seus valores dos relatórios">
+                                    <i class="ph-bold ph-trash text-sm"></i> Excluir
                                 </button>
                             </div>
                         </div>
@@ -1172,6 +1184,15 @@ export function renderContratos(container) {
                     ? '8.5. A cada 5.000km rodados deverá o locatário realizar a troca de óleo e filtros do automóvel, comprovando a troca à locadora.'
                     : '8.5. A cada 1.500km rodados deverá o locatário realizar a troca de óleo da motocicleta, comprovando a troca à locadora.';
 
+                const numParcelasAqui = Number(c.numero_parcelas) || 65;
+                const valorEntradaAqui = Number(c.valor_entrada) || 2000;
+                const valorParcelaAqui = Number(c.valor_semanal || c.valor_parcela || 375);
+                const valorIntegralAqui = Number(c.valor_integral || c.valor_total_aquisicao) || (valorEntradaAqui + numParcelasAqui * valorParcelaAqui);
+                const descPrazoAqui = numParcelasAqui === 65
+                    ? '65 (sessenta e cinco) semanas consecutivas (1 ano e 3 meses)'
+                    : (numParcelasAqui === 104 ? '104 (cento e quatro) semanas consecutivas (aproximadamente 2 anos)' : `${numParcelasAqui} semanas consecutivas`);
+                const numParcelasExtensoAqui = numParcelasAqui === 65 ? 'sessenta e cinco' : (numParcelasAqui === 104 ? 'cento e quatro' : `${numParcelasAqui}`);
+
                 let html = `
                     <div style="font-family: Arial, sans-serif; color: #000; font-size: 9.5px; line-height: 1.45; padding: 6mm; max-width: 100%; text-align: justify;">
                         <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 10px;">
@@ -1207,7 +1228,7 @@ export function renderContratos(container) {
                         <div style="margin-bottom: 8px; page-break-inside: avoid;">
                             <h3 style="font-size: 9.5px; font-weight: bold; margin: 0 0 4px; text-transform: uppercase; background: #e5e7eb; padding: 2px 4px;">CLÁUSULA SEGUNDA – DO PRAZO DA LOCAÇÃO</h3>
                             ${plano === 'aquisicao' ? `
-                            <p style="margin: 0 0 4px;">2.1. O presente contrato vigorará pelo prazo determinado de <strong>104 (cento e quatro) semanas consecutivas (aproximadamente 2 anos)</strong>, com início em <strong>${fmtDataHora(c.data_inicio)}</strong> e término previsto para <strong>${fmtDataHora(c.data_fim)}</strong>.</p>
+                            <p style="margin: 0 0 4px;">2.1. O presente contrato vigorará pelo prazo determinado de <strong>${descPrazoAqui}</strong>, com início em <strong>${fmtDataHora(c.data_inicio)}</strong> e término previsto para <strong>${fmtDataHora(c.data_fim)}</strong>.</p>
                             <p style="margin: 0 0 4px;">2.2. Findo o prazo contratual e adimplidas com pontualidade todas as parcelas e encargos ajustados, consumar-se-á a opção de compra em favor do LOCATÁRIO na forma da Cláusula Terceira.</p>
                             <p style="margin: 0;">2.3. Em caso de desistência ou devolução do veículo antes do prazo, a posse do veículo reverterá imediatamente à LOCADORA, com perda das parcelas pagas a título de fruição do bem.</p>
                             ` : plano === 'fidelidade' ? `
@@ -1224,13 +1245,13 @@ export function renderContratos(container) {
                         <div style="margin-bottom: 8px; page-break-inside: avoid;">
                             <h3 style="font-size: 9.5px; font-weight: bold; margin: 0 0 4px; text-transform: uppercase; background: #e5e7eb; padding: 2px 4px;">CLÁUSULA TERCEIRA – DO VALOR E DA FORMA DE PAGAMENTO</h3>
                             ${plano === 'aquisicao' ? `
-                            <p style="margin: 0 0 4px;">3.1. O valor total global da operação de locação com opção de aquisição é de <strong>${fmtMoeda(c.valor_integral || c.valor_total_aquisicao || 41000)}</strong>, composto da seguinte forma:</p>
+                            <p style="margin: 0 0 4px;">3.1. O valor total global da operação de locação com opção de aquisição é de <strong>${fmtMoeda(valorIntegralAqui)}</strong>, composto da seguinte forma:</p>
                             <ul style="margin: 2px 0 4px; padding-left: 20px;">
-                                <li><strong>a) Entrada Inicial:</strong> <strong>${fmtMoeda(c.valor_entrada || 2000)}</strong>, quitada pelo LOCATÁRIO no ato da assinatura deste instrumento;</li>
-                                <li><strong>b) Parcelas Semanais de Aquisição:</strong> O saldo remanescente será quitado em <strong>${c.numero_parcelas || 104} (cento e quatro) parcelas semanais sucessivas no valor de ${fmtMoeda(c.valor_semanal || c.valor_parcela || 375)}</strong> cada uma.</li>
+                                <li><strong>a) Entrada Inicial:</strong> <strong>${fmtMoeda(valorEntradaAqui)}</strong>, quitada pelo LOCATÁRIO no ato da assinatura deste instrumento;</li>
+                                <li><strong>b) Parcelas Semanais de Aquisição:</strong> O saldo remanescente será quitado em <strong>${numParcelasAqui} (${numParcelasExtensoAqui}) parcelas semanais sucessivas no valor de ${fmtMoeda(valorParcelaAqui)}</strong> cada uma.</li>
                             </ul>
-                            <p style="margin: 0 0 4px;">3.2. Os pagamentos semanais de <strong>${fmtMoeda(c.valor_semanal || c.valor_parcela || 375)}</strong> vencerão sucessivamente a cada 7 (sete) dias a contar da data de início, devendo ser quitados exclusivamente via PIX para a chave informada no item 3.5. A cada quitação semanal, será emitido o respectivo Termo Aditivo com o abatimento e atualização do saldo devedor.</p>
-                            <p style="margin: 0 0 4px;">3.3. <strong>DA TRANSFERÊNCIA DA PROPRIEDADE (DUT / ATPV-e):</strong> Quitadas integralmente as 104 (cento e quatro) parcelas semanais no valor de R$ 375,00 e a entrada pactuada, a LOCADORA compromete-se de forma irrevogável e irretratável a providenciar, em até 10 (dez) dias úteis, a assinatura e entrega do Documento Único de Transferência (DUT / ATPV-e) em nome do LOCATÁRIO, correndo por conta exclusiva deste todas as taxas de transferência, vistorias e encargos perante o DETRAN.</p>
+                            <p style="margin: 0 0 4px;">3.2. Os pagamentos semanais de <strong>${fmtMoeda(valorParcelaAqui)}</strong> vencerão sucessivamente a cada 7 (sete) dias a contar da data de início, devendo ser quitados exclusivamente via PIX para a chave informada no item 3.5. A cada quitação semanal, será emitido o respectivo Termo Aditivo com o abatimento e atualização do saldo devedor.</p>
+                            <p style="margin: 0 0 4px;">3.3. <strong>DA TRANSFERÊNCIA DA PROPRIEDADE (DUT / ATPV-e):</strong> Quitadas integralmente as ${numParcelasAqui} (${numParcelasExtensoAqui}) parcelas semanais no valor de ${fmtMoeda(valorParcelaAqui)} e a entrada pactuada, a LOCADORA compromete-se de forma irrevogável e irretratável a providenciar, em até 10 (dez) dias úteis, a assinatura e entrega do Documento Único de Transferência (DUT / ATPV-e) em nome do LOCATÁRIO, correndo por conta exclusiva deste todas as taxas de transferência, vistorias e encargos perante o DETRAN.</p>
                             <p style="margin: 0 0 4px;">3.4. <strong>DA INADIMPLÊNCIA E CANCELAMENTO DA OPÇÃO DE COMPRA:</strong> O atraso reiterado no pagamento semanal superior a 15 (quinze) dias ou o acúmulo de 3 (três) parcelas semanais inadimplidas ensejará a rescisão automática deste contrato por justa causa e a perda imediata da opção de compra, tornando ilegítima a posse do veículo pelo LOCATÁRIO e autorizando a busca e apreensão do bem pela LOCADORA. Neste caso, todos os valores pagos até então (entrada e parcelas semanais) serão convertidos integralmente em pagamento de aluguel e depreciação pelo tempo de fruição, sem direito a qualquer ressarcimento ou devolução ao LOCATÁRIO.</p>
                             <p style="margin: 0;">3.5. O pagamento das parcelas semanais será efetuado exclusivamente mediante transferência bancária via PIX, para a chave <strong>vandomotolocadora@gmail.com</strong>, titularidade de <strong>Vanderlei Ferreira da Cruz</strong>, Banco <strong>Nubank</strong>.</p>
                             ` : plano === 'fidelidade' ? `
@@ -1606,12 +1627,13 @@ export function renderContratos(container) {
                     </div>
                     `;
                 } else if (c.tipo_plano === 'aquisicao') {
+                    const totalParcelas = Number(c.numero_parcelas) || 65;
                     const valorSemanal = Number(c.valor_semanal) || Number(c.valor_parcela) || Number(novoValorFinal) || 375;
                     const valorEntrada = Number(c.valor_entrada) || 2000;
-                    const valorIntegral = Number(c.valor_integral) || (valorEntrada + 104 * valorSemanal);
+                    const valorIntegral = Number(c.valor_integral) || (valorEntrada + totalParcelas * valorSemanal);
                     const totalPago = valorEntrada + Math.min(valorIntegral - valorEntrada, semanasPagas * valorSemanal);
                     const saldoRestante = Math.max(0, valorIntegral - totalPago);
-                    const semanasRestantes = Math.max(0, 104 - semanasPagas);
+                    const semanasRestantes = Math.max(0, totalParcelas - semanasPagas);
 
                     html = `
                     <div style="font-family: Arial, sans-serif; color: #000; font-size: 9.5px; line-height: 1.4; padding: 6mm; max-width: 100%; text-align: justify; page-break-inside: avoid;">
@@ -1629,7 +1651,7 @@ export function renderContratos(container) {
 
                         <div style="margin: 6px 0;">
                             <h3 style="font-size: 9px; font-weight: bold; margin: 0 0 4px; text-transform: uppercase; background: #e5e7eb; padding: 2px 4px;">CLÁUSULA 1ª – DO OBJETO E PAGAMENTO DA PARCELA SEMANAL</h3>
-                            <p style="margin:0;">1.1. O presente Termo Aditivo formaliza o pagamento e quitação da <strong>${semanasPagas}ª (semana de número ${semanasPagas} de 104) parcela semanal</strong>, no valor de <strong>${fmtMoeda(novoValorFinal)}</strong>, referente ao plano de aquisição do(a) ${tipoVeiculoTexto} modelo <strong>${vei.modelo || '________'}</strong>, placa <strong>${vei.placa || '________'}</strong>, chassi <strong>${vei.chassi || '________'}</strong>.</p>
+                            <p style="margin:0;">1.1. O presente Termo Aditivo formaliza o pagamento e quitação da <strong>${semanasPagas}ª (semana de número ${semanasPagas} de ${totalParcelas}) parcela semanal</strong>, no valor de <strong>${fmtMoeda(novoValorFinal)}</strong>, referente ao plano de aquisição do(a) ${tipoVeiculoTexto} modelo <strong>${vei.modelo || '________'}</strong>, placa <strong>${vei.placa || '________'}</strong>, chassi <strong>${vei.chassi || '________'}</strong>.</p>
                             <p style="margin:2px 0 0;">1.2. A LOCADORA confere ao LOCATÁRIO plena e irrevogável quitação exclusivamente em relação à referida semana quitada.</p>
                         </div>
 
@@ -1651,11 +1673,11 @@ export function renderContratos(container) {
                                     </tr>
                                     <tr style="border-top: 1px dashed #ddd;">
                                         <td style="padding: 2px; color: #047857;"><strong>Parcela Paga / Quitada neste Aditivo:</strong></td>
-                                        <td style="padding: 2px; text-align: right; font-weight: bold; color: #047857;">${semanasPagas}ª Parcela de 104 Semanas (${fmtMoeda(novoValorFinal)})</td>
+                                        <td style="padding: 2px; text-align: right; font-weight: bold; color: #047857;">${semanasPagas}ª Parcela de ${totalParcelas} Semanas (${fmtMoeda(novoValorFinal)})</td>
                                     </tr>
                                     <tr>
                                         <td style="padding: 2px;"><strong>Total Já Amortizado pelo Locatário (Entrada + Parcelas):</strong></td>
-                                        <td style="padding: 2px; text-align: right; font-weight: bold; font-family: monospace;">${fmtMoeda(totalPago)} (${semanasPagas} de 104 parcelas)</td>
+                                        <td style="padding: 2px; text-align: right; font-weight: bold; font-family: monospace;">${fmtMoeda(totalPago)} (${semanasPagas} de ${totalParcelas} parcelas)</td>
                                     </tr>
                                     <tr style="border-top: 1px solid #bbb;">
                                         <td style="padding: 2px; color: #b91c1c;"><strong>Saldo Devedor Restante para Transferência/Quitação:</strong></td>
@@ -1674,7 +1696,7 @@ export function renderContratos(container) {
 
                         <div style="margin: 6px 0;">
                             <h3 style="font-size: 9px; font-weight: bold; margin: 0 0 4px; text-transform: uppercase; background: #e5e7eb; padding: 2px 4px;">CLÁUSULA 4ª – DA RATIFICAÇÃO DAS DEMAIS CLÁUSULAS E OPÇÃO DE COMPRA</h3>
-                            <p style="margin:0;">Ficam plenamente mantidas e ratificadas todas as cláusulas e condições estabelecidas no Contrato Principal ref. VM-${c.id.toString().slice(-5)}, incluindo a reserva de domínio em favor da LOCADORA até o adimplemento da 104ª parcela semanal, as normas de conservação e manutenção periódica em oficina credenciada, a indicação imediata de pontuação por multas e a perda imediata da opção de compra em caso de atraso superior a 15 dias.</p>
+                            <p style="margin:0;">Ficam plenamente mantidas e ratificadas todas as cláusulas e condições estabelecidas no Contrato Principal ref. VM-${c.id.toString().slice(-5)}, incluindo a reserva de domínio em favor da LOCADORA até o adimplemento da ${totalParcelas}ª parcela semanal, as normas de conservação e manutenção periódica em oficina credenciada, a indicação imediata de pontuação por multas e a perda imediata da opção de compra em caso de atraso superior a 15 dias.</p>
                         </div>
 
                         ${obsFinal ? `
@@ -1910,7 +1932,8 @@ export function renderContratos(container) {
                 if (c.tipo_plano === 'fidelidade') {
                     labelSemana = `Semana ${adt.semanas_pagas || (adt.numero_aditivo + 1)} de 12`;
                 } else if (c.tipo_plano === 'aquisicao') {
-                    labelSemana = `Parcela ${adt.semanas_pagas || adt.numero_aditivo} de 104`;
+                    const totalParcAqui = Number(c.numero_parcelas) || 65;
+                    labelSemana = `Parcela ${adt.semanas_pagas || adt.numero_aditivo} de ${totalParcAqui}`;
                 } else {
                     labelSemana = `Renovação #${adt.numero_aditivo}`;
                 }
@@ -2222,7 +2245,8 @@ export function renderContratos(container) {
             const id = Number(btnIncSemana.getAttribute('data-id'));
             const c = db.contratos.find(x => x.id === id);
             if (c) {
-                c.semanas_pagas = Math.min(c.numero_parcelas || 104, (c.semanas_pagas || 0) + 1);
+                const maxParc = Number(c.numero_parcelas) || (c.tipo_plano === 'fidelidade' ? 12 : 65);
+                c.semanas_pagas = Math.min(maxParc, (c.semanas_pagas || 0) + 1);
                 await window.electronAPI.saveData('contratos', db.contratos);
                 atualizarTabela();
             }
@@ -2311,16 +2335,17 @@ export function renderContratos(container) {
             } else if (isAquisicao) {
                 if (modalTitle) modalTitle.innerText = '📄 Pagamento de Parcela Semanal – Plano de Aquisição';
                 if (adtBannerFidelidade) adtBannerFidelidade.classList.remove('hidden');
-                if (adtBannerTituloPlano) adtBannerTituloPlano.innerHTML = '<i class="ph-bold ph-handshake text-purple-600 text-sm"></i> Plano de Aquisição (Compra)';
+                if (adtBannerTituloPlano) adtBannerTituloPlano.innerHTML = '<i class="ph-bold ph-handshake text-purple-600 text-sm"></i> Plano de Aquisição (Compra – 1 ano e 3 meses)';
                 
+                const totalParcelas = Number(contrato.numero_parcelas) || 65;
                 const valorSemanal = Number(contrato.valor_semanal) || Number(contrato.valor_parcela) || 375;
                 const valorEntrada = Number(contrato.valor_entrada) || 2000;
-                const valorIntegral = Number(contrato.valor_integral) || (valorEntrada + 104 * valorSemanal);
+                const valorIntegral = Number(contrato.valor_integral) || (valorEntrada + totalParcelas * valorSemanal);
                 const semanasPagas = Number(contrato.semanas_pagas) || 0;
-                const proximaSemana = Math.min(104, semanasPagas + 1);
+                const proximaSemana = Math.min(totalParcelas, semanasPagas + 1);
                 const totalJaPago = valorEntrada + Math.min(valorIntegral - valorEntrada, semanasPagas * valorSemanal);
-                const saldoRestante = Math.max(0, valorIntegral - totalPago);
-                const parcelasRestantes = Math.max(0, 104 - semanasPagas);
+                const saldoRestante = Math.max(0, valorIntegral - totalJaPago);
+                const parcelasRestantes = Math.max(0, totalParcelas - semanasPagas);
 
                 const badgeSemana = document.getElementById('adt-badge-semana');
                 const txtTotalContrato = document.getElementById('adt-txt-total-contrato');
@@ -2329,9 +2354,9 @@ export function renderContratos(container) {
 
                 if (badgeSemana) {
                     badgeSemana.className = "bg-purple-600 text-white font-mono font-bold text-[10px] px-2 py-0.5 rounded-sm";
-                    badgeSemana.innerText = `Parcela ${proximaSemana} de 104`;
+                    badgeSemana.innerText = `Parcela ${proximaSemana} de ${totalParcelas}`;
                 }
-                if (txtTotalContrato) txtTotalContrato.innerText = `${utils.formatMoney(valorIntegral)} (Entrada R$ 2.000 + 104x R$ 375)`;
+                if (txtTotalContrato) txtTotalContrato.innerText = `${utils.formatMoney(valorIntegral)} (Entrada ${utils.formatMoney(valorEntrada)} + ${totalParcelas}x ${utils.formatMoney(valorSemanal)})`;
                 if (txtTotalAbatido) txtTotalAbatido.innerText = `${utils.formatMoney(totalJaPago)} (${semanasPagas} pagas + entrada)`;
                 if (txtSaldoRestante) txtSaldoRestante.innerText = `${utils.formatMoney(saldoRestante)} (${parcelasRestantes} parcelas restantes)`;
 
@@ -2392,7 +2417,7 @@ export function renderContratos(container) {
             return;
         }
 
-        // EXCLUIR
+        // EXCLUIR CONTRATO / LOCAÇÃO (remove também todos os lançamentos ligados no Caixa e Relatórios)
         if (btnExcluirContrato) {
             const id = Number(btnExcluirContrato.getAttribute('data-id'));
             const c = db.contratos.find(x => x.id === id);
@@ -2400,24 +2425,36 @@ export function renderContratos(container) {
             if (senha === null) return;
             const isMatch = await window.electronAPI.verifyAdminPassword(senha);
             if (isMatch) {
-                showLoading('Excluindo contrato...');
+                showLoading('Excluindo contrato e limpando lançamentos...');
                 try {
-                    if (c && c.status === 'ativo') {
+                    if (c) {
                         const veiIndex = db.veiculos.findIndex(v => v.id === c.veiculo_id);
-                        if (veiIndex > -1) {
+                        const outroContratoAtivo = db.contratos.some(x => x.id !== id && x.veiculo_id === c.veiculo_id && x.status === 'ativo');
+                        if (veiIndex > -1 && !outroContratoAtivo && (c.status === 'ativo' || db.veiculos[veiIndex].status === 'locado')) {
                             db.veiculos[veiIndex].status = 'disponivel';
                             await window.electronAPI.saveData('veiculos', db.veiculos);
                         }
                     }
+
+                    // Remover também todos os lançamentos financeiros vinculados a este contrato/locação para não interferir nos relatórios
+                    const docCodigo = `VM-${id.toString().slice(-5)}`;
+                    const idsFinanceiroRemover = (db.financeiro || [])
+                        .filter(f => Number(f.contrato_id) === id || (!f.contrato_id && f.descricao && f.descricao.includes(docCodigo)))
+                        .map(f => f.id);
+
+                    if (idsFinanceiroRemover.length > 0) {
+                        db.financeiro = db.financeiro.filter(f => !idsFinanceiroRemover.includes(f.id));
+                        await window.electronAPI.deleteData('financeiro', idsFinanceiroRemover);
+                    }
+
                     const index = db.contratos.findIndex(x => x.id === id);
                     if (index !== -1) {
                         db.contratos.splice(index, 1);
                     }
                     await window.electronAPI.deleteData('contratos', [id]);
-                    await window.electronAPI.saveData('veiculos', db.veiculos);
                     atualizarTabela();
                     hideLoading(); // Oculta o loading após concluir
-                    await showAlert("✅ Registro excluído com sucesso.");
+                    await showAlert("✅ Contrato/locação e seus valores vinculados foram excluídos com sucesso e não interferem mais nos relatórios.");
                 } catch (error) {
                     hideLoading(); // Oculta o loading em caso de erro
                     await showAlert('❌ Erro ao excluir. ' + error.message);
@@ -2449,8 +2486,9 @@ export function renderContratos(container) {
             } else if (c.tipo_plano === 'aquisicao') {
                 const semVal = Number(c.valor_semanal) || Number(c.valor_parcela) || 375;
                 const semNum = c.semanas_pagas || 1;
+                const totalParcWpp = Number(c.numero_parcelas) || 65;
                 const dataVencStr = c.vencimento ? new Date(c.vencimento.includes('T') ? c.vencimento : `${c.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : dataFimStr;
-                texto += `Consta em nosso sistema que a parcela semanal de *${utils.formatMoney(semVal)}* (${semNum}ª semana de 104) do seu Contrato de Aquisição ${tipoStr} *${vei.modelo}* (Placa: *${vei.placa}*) vence em *${dataVencStr}*.\n`;
+                texto += `Consta em nosso sistema que a parcela semanal de *${utils.formatMoney(semVal)}* (${semNum}ª semana de ${totalParcWpp}) do seu Contrato de Aquisição ${tipoStr} *${vei.modelo}* (Placa: *${vei.placa}*) vence em *${dataVencStr}*.\n`;
                 texto += `Lembre-se de efetuar o pagamento para manter sua opção de compra em dia e emitir o Termo Aditivo. Qualquer dúvida, estamos à disposição! ${emojiVei}`;
             } else {
                 texto += `Seu contrato de locação ${tipoStr} *${vei.modelo}* (Placa: *${vei.placa}*) vence em *${dataFimStr}*.\n`;
@@ -2657,7 +2695,8 @@ export function renderContratos(container) {
                     await window.electronAPI.saveData('financeiro', db.financeiro);
                 }
             } else if (isAquisicao) {
-                contrato.semanas_pagas = Math.min(104, (contrato.semanas_pagas || 0) + 1);
+                const totalParcAqui = Number(contrato.numero_parcelas) || 65;
+                contrato.semanas_pagas = Math.min(totalParcAqui, (contrato.semanas_pagas || 0) + 1);
                 contrato.numero_aditivo = (contrato.numero_aditivo || 0) + 1;
                 contrato.vencimento = novaDataFim.slice(0, 10);
 
@@ -2669,7 +2708,7 @@ export function renderContratos(container) {
                         data: dataAditivoLocal,
                         tipo: 'entrada',
                         categoria: 'Parcela Aquisição',
-                        descricao: `Parcela Aquisição (${contrato.semanas_pagas}ª semana de 104) - Contrato VM-${contrato.id.toString().slice(-5)} - ${cliTarget ? cliTarget.nome.split(' ')[0] : 'Cliente'} (${veiTarget ? veiTarget.placa : '---'})`,
+                        descricao: `Parcela Aquisição (${contrato.semanas_pagas}ª semana de ${totalParcAqui}) - Contrato VM-${contrato.id.toString().slice(-5)} - ${cliTarget ? cliTarget.nome.split(' ')[0] : 'Cliente'} (${veiTarget ? veiTarget.placa : '---'})`,
                         valor: novoValor,
                         contrato_id: contrato.id
                     });

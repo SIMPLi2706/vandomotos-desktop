@@ -225,7 +225,7 @@ export function renderFinanceiro(container, exportCSV) {
                     : (isAquisicao ? (Number(c.valor_semanal) || Number(c.valor_parcela) || 375) : c.valor);
                 const subTextoPlano = isFidelidade
                     ? `<div class="text-[10px] text-blue-700 font-bold">Semana ${c.semanas_pagas || 1} de 12 (Abatimento)</div>`
-                    : (isAquisicao ? `<div class="text-[10px] text-purple-700 font-bold">Semana ${c.semanas_pagas || 1} de 104 (Aquisição)</div>` : '');
+                    : (isAquisicao ? `<div class="text-[10px] text-purple-700 font-bold">Semana ${c.semanas_pagas || 1} de ${Number(c.numero_parcelas) || 65} (Aquisição)</div>` : '');
                 const labelBtnBaixa = isFidelidade ? 'Abater' : (isAquisicao ? 'Pagar Parcela' : 'Liquidar');
 
                 htmlReceber.push(`
@@ -357,7 +357,8 @@ export function renderFinanceiro(container, exportCSV) {
                 texto += `Consta no nosso sistema que a parcela semanal de abatimento (${semNum}ª semana de 12) ${tipoStr} (Placa: *${vei.placa}*) no valor de *${valorFormatado}* encontra-se disponível para liquidação.\n\n`;
             } else if (isAquisicao) {
                 const semNum = c.semanas_pagas || 1;
-                texto += `Consta no nosso sistema que a parcela semanal (${semNum}ª semana de 104) do seu Contrato de Aquisição ${tipoStr} (Placa: *${vei.placa}*) no valor de *${valorFormatado}* encontra-se disponível para pagamento.\n\n`;
+                const totalParcAqui = Number(c.numero_parcelas) || 65;
+                texto += `Consta no nosso sistema que a parcela semanal (${semNum}ª semana de ${totalParcAqui}) do seu Contrato de Aquisição ${tipoStr} (Placa: *${vei.placa}*) no valor de *${valorFormatado}* encontra-se disponível para pagamento.\n\n`;
             } else {
                 texto += `Consta no nosso sistema que a semanalidade ${tipoStr} (Placa: *${vei.placa}*) no valor de *${valorFormatado}* encontra-se disponível para liquidação.\n\n`;
             }
@@ -457,10 +458,11 @@ export function renderFinanceiro(container, exportCSV) {
             if(!c) throw new Error('Contrato não encontrado.');
             const vei = db.veiculos.find(x => x.id === c.veiculo_id) || { placa: '' };
             const cli = db.clientes.find(x => x.id === c.cliente_id) || { nome: 'Cliente' };
+            const totalParcAqui = Number(c.numero_parcelas) || 65;
             let desc = c.tipo_plano === 'fidelidade'
                 ? `Abatimento Semanal (${(c.semanas_pagas || 1) + 1}ª semana de 12) - ${cli.nome.split(' ')[0]} (${vei.placa})`
                 : (c.tipo_plano === 'aquisicao'
-                    ? `Parcela Semanal (${(c.semanas_pagas || 0) + 1}ª semana de 104) - Aquisição - ${cli.nome.split(' ')[0]} (${vei.placa})`
+                    ? `Parcela Semanal (${(c.semanas_pagas || 0) + 1}ª semana de ${totalParcAqui}) - Aquisição - ${cli.nome.split(' ')[0]} (${vei.placa})`
                     : `Recebimento Semanal - ${cli.nome.split(' ')[0]} (${vei.placa})`);
             if (valorExtra > 0) {
                 desc += ` [+ R$ ${valorExtra} : ${motivoExtra || 'Taxas adicionais'}]`;
@@ -587,7 +589,7 @@ export function renderFinanceiro(container, exportCSV) {
                 showLoading('Removendo registro...');
                 try {
                     db.financeiro = db.financeiro.filter(f => f.id !== id);
-                    await window.electronAPI.saveData('financeiro', db.financeiro);
+                    await window.electronAPI.deleteData('financeiro', [id]);
                     atualizarTela();
                 } catch (error) {
                     await showAlert('Erro: ' + error.message);
