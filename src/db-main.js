@@ -306,7 +306,7 @@ function initDatabase() {
 
   // ===== INSERIR USUÁRIOS PADRÃO (se não existirem) =====
   const usuariosPadrao = [
-    { username: 'vando', senha: 'vando1234', nome: 'Vando', nivel: 'admin', cpf: '000.000.000-00' }
+    { username: 'vando', senha: 'Vando2027@#', nome: 'Vando', nivel: 'admin', cpf: '000.000.000-00' }
   ];
 
   const insertUser = db.prepare("INSERT OR IGNORE INTO usuarios (username, senha, nome, nivel, cpf) VALUES (?, ?, ?, ?, ?)");
@@ -317,6 +317,32 @@ function initDatabase() {
       const hashed = bcrypt.hashSync(u.senha, saltRounds);
       insertUser.run(u.username, hashed, u.nome, u.nivel, u.cpf);
     }
+  }
+
+  // ===== MIGRAÇÕES PONTUAIS DE USUÁRIOS / PERMISSÕES =====
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS app_migrations (
+      key TEXT PRIMARY KEY,
+      applied_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  const hasMigration = db.prepare("SELECT 1 FROM app_migrations WHERE key = ?");
+  const markMigration = db.prepare("INSERT INTO app_migrations (key) VALUES (?)");
+
+  const keySenhaVando = '20261228_vando_password_vando2027';
+  if (!hasMigration.get(keySenhaVando)) {
+    const novoHashVando = bcrypt.hashSync('Vando2027@#', saltRounds);
+    db.prepare("UPDATE usuarios SET senha = ? WHERE LOWER(username) = 'vando'").run(novoHashVando);
+    markMigration.run(keySenhaVando);
+    console.log('✅ Migração: senha do usuário Vando atualizada.');
+  }
+
+  const keyRestringirPaulo = '20261228_restrict_paulo_atendente';
+  if (!hasMigration.get(keyRestringirPaulo)) {
+    db.prepare("UPDATE usuarios SET nivel = 'atendente' WHERE LOWER(username) = 'paulo' OR LOWER(nome) LIKE 'paulo %'").run();
+    markMigration.run(keyRestringirPaulo);
+    console.log('✅ Migração: permissões do usuário Paulo restritas ao nível atendente.');
   }
 
   console.log('✅ Banco de dados SQLite inicializado em:', dbPath);

@@ -1,7 +1,7 @@
 import { db, utils } from './db.js';
 import { showAlert, showConfirm } from './modal.js';
 import { showLoading, hideLoading } from './loading.js';
-import { getUser } from './session.js';
+import { getUser, canDevolverContrato } from './session.js';
 import { exportCSV } from './csvUtils.js';
 import { showPrompt } from './promptModal.js';
 import { abrirVisualizadorPDF, salvarPDFNoDisco, imprimirPDFDireto } from './pdfViewer.js';
@@ -893,7 +893,8 @@ export function renderContratos(container) {
             emptyState.classList.add('hidden');
             emptyState.classList.remove('flex');
             containerPaginacao.classList.remove('hidden');
-            
+
+            const podeDevolverContrato = canDevolverContrato(getUser());
             paginados.forEach(c => {
                 const cli = clientesMap[c.cliente_id] || { nome: 'Cliente Apagado', wpp: '---' };
                 const vei = veiculosMap[c.veiculo_id] || { modelo: 'Veículo Apagado', placa: '---' };
@@ -1022,7 +1023,7 @@ export function renderContratos(container) {
                                     <i class="ph-bold ph-printer text-sm"></i> Reimprimir Aditivo
                                 </button>
                                 ` : ''}
-                                ${c.status === 'ativo' ? `
+                                ${(c.status === 'ativo' && podeDevolverContrato) ? `
                                 <button class="btn-encerrar bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-600 hover:text-white hover:border-orange-700 px-2 py-1 text-[10px] font-black uppercase tracking-wider transition rounded-sm flex items-center gap-1 shadow-sm" data-id="${c.id}">
                                     <i class="ph-bold ph-stop text-sm"></i> Baixa
                                 </button>
@@ -2531,6 +2532,10 @@ export function renderContratos(container) {
 
         // ENCERRAR (BAIXA / DEVOLUÇÃO)
         if (btnEncerrar) {
+            if (!canDevolverContrato(getUser())) {
+                await showAlert('⛔ Acesso negado: Seu usuário não tem permissão para realizar devoluções/baixas de contratos.');
+                return;
+            }
             const id = Number(btnEncerrar.getAttribute('data-id'));
             const c = db.contratos.find(x => x.id === id);
             if (!c) return;
@@ -2570,6 +2575,11 @@ export function renderContratos(container) {
     if (formDevolucao) {
         formDevolucao.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!canDevolverContrato(getUser())) {
+                await showAlert('⛔ Acesso negado: Seu usuário não tem permissão para confirmar devoluções de contratos.');
+                fecharModalDevolucao();
+                return;
+            }
             const id = Number(inputDevContratoId.value);
             const contrato = db.contratos.find(c => c.id === id);
             if (!contrato) return;

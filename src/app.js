@@ -6,7 +6,7 @@ import { renderContratos } from './contratos.js';
 import { renderFinanceiro } from './financeiro.js';
 import { renderRelatorios } from './relatorios.js';
 import { renderUsuarios } from './usuarios.js';
-import { setUser, getUser, clearUser } from './session.js';
+import { setUser, getUser, clearUser, canAccessFinanceiro } from './session.js';
 import { showAlert, showConfirm } from './modal.js';
 import { showLoading, hideLoading } from './loading.js';
 import { sincronizarFinanceiroComContratos, isRegistroNaoVenda } from './financeiroSync.js';
@@ -270,7 +270,13 @@ async function iniciarSistema() {
 
 function buildMenu() {
     menuContainer.innerHTML = '';
-    const allowedItems = menuItems.filter(item => item.nivel.includes(currentUserLevel));
+    const allowedItems = menuItems.filter(item => {
+        if (!item.nivel.includes(currentUserLevel)) return false;
+        if ((item.id === 'financeiro' || item.id === 'relatorios') && !canAccessFinanceiro(currentUser)) {
+            return false;
+        }
+        return true;
+    });
 
     allowedItems.forEach(item => {
         const btn = document.createElement('button');
@@ -330,23 +336,36 @@ async function navigateTo(viewId, forceRefresh = false) {
 
 // ===== RENDER VIEWS =====
 function renderView(viewId) {
+    if ((viewId === 'financeiro' || viewId === 'relatorios') && !canAccessFinanceiro(currentUser)) {
+        showAlert('⛔ Acesso negado: Seu usuário não possui permissão para acessar o módulo financeiro.');
+        if (viewId !== 'dashboard') {
+            navigateTo('dashboard');
+        }
+        return;
+    }
+
     appContent.innerHTML = ''; 
     const wrapper = document.createElement('div');
     wrapper.className = 'fade-enter h-full flex flex-col';
 
     if (viewId === 'dashboard') {
+        const possuiAcessoFinanceiro = canAccessFinanceiro(currentUser);
         const totalClientes = db.clientes.length;
         const totalVeiculos = db.veiculos.length;
         const totalMotos = db.veiculos.filter(v => v.categoria !== 'carro').length;
         const totalCarros = db.veiculos.filter(v => v.categoria === 'carro').length;
         const locacoesAtivas = db.contratos.filter(c => c.status === 'ativo').length;
-        const receitaTotal = db.financeiro.filter(f => f.tipo === 'entrada' && !isRegistroNaoVenda(f)).reduce((acc, curr) => acc + Number(curr.valor), 0);
-        const despesaTotal = db.financeiro.filter(f => f.tipo === 'saida' && !isRegistroNaoVenda(f)).reduce((acc, curr) => acc + Number(curr.valor), 0);
+        const receitaTotal = possuiAcessoFinanceiro
+            ? db.financeiro.filter(f => f.tipo === 'entrada' && !isRegistroNaoVenda(f)).reduce((acc, curr) => acc + Number(curr.valor), 0)
+            : 0;
+        const despesaTotal = possuiAcessoFinanceiro
+            ? db.financeiro.filter(f => f.tipo === 'saida' && !isRegistroNaoVenda(f)).reduce((acc, curr) => acc + Number(curr.valor), 0)
+            : 0;
         const veiculosOficina = db.veiculos.filter(v => v.status === 'manutencao').length;
         const veiculosLivres = totalVeiculos - locacoesAtivas - veiculosOficina;
 
         wrapper.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 ${possuiAcessoFinanceiro ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 md:gap-6 mb-6">
                 <div class="bg-white p-4 md:p-6 border border-gray-200 shadow-soft flex flex-col justify-between">
                     <p class="text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2"><i class="ph ph-users text-lg"></i> Clientes</p>
                     <h3 class="text-2xl md:text-4xl font-black text-brand-dark">${totalClientes}</h3>
@@ -364,26 +383,30 @@ function renderView(viewId) {
                     <p class="text-[10px] md:text-xs font-bold text-blue-600 uppercase tracking-widest mb-2 flex items-center gap-2"><i class="ph ph-handshake text-lg"></i> Locações</p>
                     <h3 class="text-2xl md:text-4xl font-black text-blue-600">${locacoesAtivas}</h3>
                 </div>
+                ${possuiAcessoFinanceiro ? `
                 <div class="bg-brand-dark p-4 md:p-6 border border-brand-dark shadow-hard flex flex-col justify-between relative overflow-hidden group">
                     <div class="absolute top-0 right-0 w-32 h-32 bg-brand-main/5 transform rotate-45 translate-x-10 -translate-y-10"></div>
                     <p class="text-[10px] md:text-xs font-bold text-brand-main uppercase tracking-widest mb-2 relative z-10 flex items-center gap-2"><i class="ph ph-wallet text-lg"></i> Receita Bruta</p>
                     <h3 class="text-xl md:text-3xl font-black text-white relative z-10 mt-1">${utils.formatMoney(receitaTotal)}</h3>
                 </div>
+                ` : ''}
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 flex-1">
+            <div class="grid grid-cols-1 ${possuiAcessoFinanceiro ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4 md:gap-6 flex-1">
                 <div class="bg-white border border-gray-200 p-4 shadow-soft flex flex-col min-h-[300px]">
                     <h4 class="text-[10px] md:text-xs font-black text-gray-800 uppercase tracking-widest mb-4 border-b border-gray-100 pb-2">Status da Frota</h4>
                     <div class="relative flex-1 w-full flex items-center justify-center">
                         <canvas id="chart-frota"></canvas>
                     </div>
                 </div>
+                ${possuiAcessoFinanceiro ? `
                 <div class="bg-white border border-gray-200 p-4 shadow-soft flex flex-col min-h-[300px]">
                     <h4 class="text-[10px] md:text-xs font-black text-gray-800 uppercase tracking-widest mb-4 border-b border-gray-100 pb-2">Balanço Global</h4>
                     <div class="relative flex-1 w-full flex items-center justify-center">
                         <canvas id="chart-financas"></canvas>
                     </div>
                 </div>
+                ` : ''}
                 <div class="bg-white border border-gray-200 p-4 shadow-soft flex flex-col min-h-[300px]">
                     <h4 class="text-[10px] md:text-xs font-black text-red-600 uppercase tracking-widest mb-4 border-b border-red-100 pb-2 flex items-center gap-2">
                         <i class="ph-fill ph-warning-circle text-lg"></i> Alertas
@@ -413,7 +436,7 @@ function renderView(viewId) {
             }
 
             const ctxFin = document.getElementById('chart-financas');
-            if(ctxFin) {
+            if(possuiAcessoFinanceiro && ctxFin) {
                 new Chart(ctxFin, {
                     type: 'bar',
                     data: {

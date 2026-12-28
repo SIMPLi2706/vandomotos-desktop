@@ -12,3 +12,31 @@ export function getUser() {
 export function clearUser() {
     currentUser = null;
 }
+
+/**
+ * Identifica o usuário Paulo para aplicação explícita de restrições operacionais.
+ */
+export function isPauloUser(user = currentUser) {
+    if (!user) return false;
+    const username = String(user.username || '').trim().toLowerCase();
+    const nome = String(user.nome || '').trim().toLowerCase();
+    return username === 'paulo' || nome === 'paulo' || nome.startsWith('paulo ');
+}
+
+/**
+ * Verifica se o usuário possui acesso aos módulos e indicadores financeiros.
+ */
+export function canAccessFinanceiro(user = currentUser) {
+    if (!user) return false;
+    if (isPauloUser(user)) return false;
+    return user.nivel === 'admin' || user.nivel === 'gerente';
+}
+
+/**
+ * Verifica se o usuário possui permissão para registrar devoluções/baixas de contratos.
+ */
+export function canDevolverContrato(user = currentUser) {
+    if (!user) return false;
+    if (isPauloUser(user)) return false;
+    return user.nivel === 'admin' || user.nivel === 'gerente';
+}
