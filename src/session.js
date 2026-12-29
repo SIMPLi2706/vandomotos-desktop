@@ -34,9 +34,9 @@ export function canAccessFinanceiro(user = currentUser) {
 
 /**
  * Verifica se o usuário possui permissão para registrar devoluções/baixas de contratos.
+ * Liberado para operadores logados (incluindo atendentes e Paulo) para recebimento de veículos no pátio.
  */
 export function canDevolverContrato(user = currentUser) {
     if (!user) return false;
-    if (isPauloUser(user)) return false;
-    return user.nivel === 'admin' || user.nivel === 'gerente';
+    return ['admin', 'gerente', 'atendente'].includes(user.nivel);
 }
